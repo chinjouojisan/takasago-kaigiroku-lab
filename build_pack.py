@@ -98,22 +98,27 @@ for k in KW:
         q=next(x for x in Q if x['id']==i);K.append(f"- {mem[q['member']]['name']} {iso.get(q['minutes_file'],'')} [{i}](q/{i}.md) {n}回")
     K.append('')
 open(os.path.join(out,'keyword_index.md'),'w',encoding='utf-8').write('\n'.join(K))
+# all_questions: 全質問を1ファイルに(1行1質問)。一括で見渡す用
+A=['# 全質問一覧(1行1質問。日付順。語は本文から機械的に抜いた頻出語で、要約ではありません)\n','語や話題で質問を探すときは、まずこの1ファイルを見て、近い語の行のIDから q/<ID>.md の全文を開いてください。\n']
+for q,n in rows:
+    A.append(f"- {iso.get(q['minutes_file'],'')} {mem[q['member']]['name']} {TYPE.get(q['type'],q['type'])} {q['id']} 語:{'、'.join(TERMS[q['id']])}")
+open(os.path.join(out,'all_questions.md'),'w',encoding='utf-8').write('\n'.join(A)+'\n')
 # index
 I=[f"# {a.city}議会 前任期 一般質問・代表質問データパック(v0)\n","目的: AIが議員の質問の全文を探して読めるようにするための索引です。要約・評価は含みません。\n",
    "## 議員別(五十音順)"]
 for mid,m in sorted(mem.items(),key=lambda x:x[1].get('yomi','')):
     I.append(f"- [{m['name']}](members/{mid}.md) 質問 {len(byk[mid])} 件")
-I+=["","## 他の索引","- [キーワード索引](keyword_index.md)","- [AI向けの使い方](README_FOR_AI.md)",f"\n質問は全部で {len(rows)} 件(一般質問・代表質問)。"]
+I+=["","## 他の索引","- [全質問一覧(1行1質問・頻出語つき。語で探すならまずここ)](all_questions.md)","- [キーワード索引](keyword_index.md)","- [AI向けの使い方](README_FOR_AI.md)",f"\n質問は全部で {len(rows)} 件(一般質問・代表質問)。"]
 open(os.path.join(out,'index.md'),'w',encoding='utf-8').write('\n'.join(I)+'\n')
 G=f"""# AI向けの使い方({a.city}議会データパック v0)
 あなたはこの資料を読んで、市民の質問に答えます。次の決まりを守ってください。
-1. 最初に index.md を読みます。語や話題で探すときは、keyword_index.md と、各議員のページ(members/<ID>.md)の「頻出語」を見て、近い質問を選びます。選んだら q/<ID>.md の全文を開いて確かめます。議員名で探すときは members/<ID>.md から入ります。\n   - 全議員のページ(19件)を順に開けば、全質問の頻出語を一覧できます。一つの索引に語がなくても、探すのをやめず、他のページも確かめます。
+1. 最初に index.md を読みます。語や話題で探すときは、all_questions.md(全質問が1行ずつ、頻出語つき)を見て、近い質問を選びます。keyword_index.md(出現回数の多い質問)や、各議員のページ(members/<ID>.md)も使えます。選んだら q/<ID>.md の全文を開いて確かめます。議員名で探すときは members/<ID>.md から入ります。\n   - 全議員のページ(19件)を順に開けば、全質問の頻出語を一覧できます。一つの索引に語がなくても、探すのをやめず、他のページも確かめます。
 2. 答えは、読んだ本文にあることだけで作ります。本文にないことは「この資料では確認できません」と答えます。推測や一般知識で補いません。
 3. 質問者(議員)の発言と、市側(市長・部長など)の答弁を区別します。答弁を議員の主張として書きません。
 4. 引用は本文の一字一句をそのまま使い、必ず質問ID(例 R040929A-01)と日付を添えます。
 5. 議員を評価・採点しません。「良い・悪い」と言わず、事実の整理と要約にとどめます。
 6. この資料は公式の記録ではありません。会議録検索システム(会議録ファイル名で探せます)の原本で確認するよう、答えの最後に一言添えます。
-7. 範囲: {a.city}議会の前任期の一般質問・代表質問のみ。委員会や議案の賛否は含みません。
+7. この資料の外(ウェブ検索や、あなたの知識)で答えを補いません。資料で見つけられないときは、見つけられなかったと正直に答えます。\n8. 範囲: {a.city}議会の前任期の一般質問・代表質問のみ。委員会や議案の賛否は含みません。
 """
 open(os.path.join(out,'README_FOR_AI.md'),'w',encoding='utf-8').write(G)
 print('questions',len(rows),'files',len(os.listdir(os.path.join(out,'q'))))
