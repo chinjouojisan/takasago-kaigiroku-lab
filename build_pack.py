@@ -49,6 +49,8 @@ for f,qs in byfile.items():
 import math
 _tok=re.compile(r'[一-龥々]{2,}|[ァ-ヶー]{2,}|[A-Za-z]{3,}')
 _tf={i:collections.Counter(_tok.findall(nf(b[2]))) for i,b in blocks.items()}
+_cmp=re.compile(r'[一-龥々]+(?:[ぁ-ん]{1,3}[一-龥々]+)+')
+_tfc={i:collections.Counter(w for w in _cmp.findall(nf(b[2])) if len(w)<=12) for i,b in blocks.items()}
 _df=collections.Counter(w for c in _tf.values() for w in c)
 _N=len(_tf);_stop={w for w,d in _df.items() if d>_N*0.35}
 def _bad(w): return w in _stop or w.endswith(('君','議員','部長','課長','市長','委員','さん','副市長','局長','次長'))
@@ -107,10 +109,11 @@ open(os.path.join(out,'all_questions.md'),'w',encoding='utf-8').write('\n'.join(
 from urllib.parse import quote
 qmap={q['id']:q for q,_ in rows}
 inv=collections.defaultdict(list)
-for i,c in _tf.items():
-    for w,n in c.items():
-        if _bad(w) or n<2: continue
-        inv[w].append((n,i))
+for i in _tf:
+    for c in (_tf[i],_tfc[i]):
+        for w,n in c.items():
+            if _bad(w) or n<2: continue
+            inv[w].append((n,i))
 shards=collections.defaultdict(list)
 for w,v in inv.items(): shards[w[0]].append((w,sorted(v,reverse=True)))
 os.makedirs(os.path.join(out,'term'),exist_ok=True)
