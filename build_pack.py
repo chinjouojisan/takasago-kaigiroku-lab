@@ -46,6 +46,13 @@ for f,qs in byfile.items():
         for i in range(s+1,e):  # 質問セクションの終わりで切る
             if endpat.match(tl[i]): e=i+1;break
         blocks[q['id']]=(s,e,'\n'.join(lines[s:e]).strip())
+import math
+_tok=re.compile(r'[一-龥々]{2,}|[ァ-ヶー]{2,}|[A-Za-z]{3,}')
+_tf={i:collections.Counter(_tok.findall(nf(b[2]))) for i,b in blocks.items()}
+_df=collections.Counter(w for c in _tf.values() for w in c)
+_N=len(_tf);_stop={w for w,d in _df.items() if d>_N*0.35}
+def _bad(w): return w in _stop or w.endswith(('君','議員','部長','課長','市長','委員','さん','副市長','局長','次長'))
+TERMS={i:[w for _,w in sorted(((c*math.log(_N/_df[w]),w) for w,c in _tf[i].items() if not _bad(w) and c>=3),reverse=True)[:15]] for i in _tf}
 out=a.out
 for d in ('q','members'): os.makedirs(os.path.join(out,d),exist_ok=True)
 TYPE={'一般質問':'一般質問','代表質問':'代表質問(会議録では総括質問)'}
@@ -62,6 +69,7 @@ date: {iso.get(q['minutes_file'],'')}
 meeting: {q['session']}
 member: {m['name']}({q['member']})
 faction_declared: {q.get('declared_faction') or '(名乗りなし)'}
+terms: {'、'.join(TERMS[q['id']])}
 source: 会議録検索システム {a.city}議会 / 会議録ファイル名 {q['minutes_file']}(本文は機械的に切り出した全文。要約ではない)
 ---
 # {m['name']}議員 {TYPE.get(q['type'],q['type'])} {iso.get(q['minutes_file'],'')}
@@ -74,9 +82,9 @@ byk=collections.defaultdict(list)
 for q,n in rows: byk[q['member']].append((q,n))
 for mid,m in sorted(mem.items()):
     L=[f"---\nid: {mid}\nname: {m['name']}\nyomi: {m.get('yomi','')}\n---\n# {m['name']}議員({m.get('yomi','')})の一般質問・代表質問一覧\n",
-       "各行のIDのファイルが会議録の全文です(q/<ID>.md)。冒頭の発言は参考で、内容の要約ではありません。\n"]
+       "各行のIDのファイルが会議録の全文です(q/<ID>.md)。冒頭の発言と頻出語は参考で、内容の要約ではありません。頻出語は本文から機械的に抜いた語です(その質問で目立つ語の候補)。探す語がここになくても、本文には出ている場合があるので、近い語の質問を開いて確かめてください。\n"]
     for q,n in byk[mid]:
-        L.append(f"- {iso.get(q['minutes_file'],'')} {q['session']} {TYPE.get(q['type'],q['type'])} [{q['id']}](../q/{q['id']}.md)({n}字) 冒頭:「{qtitle(q)}」")
+        L.append(f"- {iso.get(q['minutes_file'],'')} {q['session']} {TYPE.get(q['type'],q['type'])} [{q['id']}](../q/{q['id']}.md)({n}字) 冒頭:「{qtitle(q)}」 頻出語:{'、'.join(TERMS[q['id']])}")
     open(os.path.join(out,'members',mid+'.md'),'w',encoding='utf-8').write('\n'.join(L)+'\n')
 # keyword index
 KW=['市民病院','子ども医療費','待機児童','学校給食','給食','防災','浸水','ごみ','消防','公共交通','バス','タクシー','高砂駅','曽根駅','阿弥陀','空き家','脱炭素','デジタル','マイナンバー','自治会','高齢者','介護','障害','不登校','ICT','観光','企業誘致','財政','公共施設','水道','下水道','避難所','防犯カメラ','通学路','スポーツ','文化会館','図書館','西港','産業廃棄物','PCB','少子化','ふるさと納税']
@@ -99,7 +107,7 @@ I+=["","## 他の索引","- [キーワード索引](keyword_index.md)","- [AI向
 open(os.path.join(out,'index.md'),'w',encoding='utf-8').write('\n'.join(I)+'\n')
 G=f"""# AI向けの使い方({a.city}議会データパック v0)
 あなたはこの資料を読んで、市民の質問に答えます。次の決まりを守ってください。
-1. 最初に index.md を読み、議員の名前は members/<ID>.md で、全文は q/<ID>.md で確かめます。語で探すときは keyword_index.md を使います。
+1. 最初に index.md を読みます。語や話題で探すときは、keyword_index.md と、各議員のページ(members/<ID>.md)の「頻出語」を見て、近い質問を選びます。選んだら q/<ID>.md の全文を開いて確かめます。議員名で探すときは members/<ID>.md から入ります。\n   - 全議員のページ(19件)を順に開けば、全質問の頻出語を一覧できます。一つの索引に語がなくても、探すのをやめず、他のページも確かめます。
 2. 答えは、読んだ本文にあることだけで作ります。本文にないことは「この資料では確認できません」と答えます。推測や一般知識で補いません。
 3. 質問者(議員)の発言と、市側(市長・部長など)の答弁を区別します。答弁を議員の主張として書きません。
 4. 引用は本文の一字一句をそのまま使い、必ず質問ID(例 R040929A-01)と日付を添えます。
